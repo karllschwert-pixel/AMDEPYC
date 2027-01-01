@@ -1,0 +1,46 @@
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 */5 * * *'
+
+jobs:
+  rdp:
+    runs-on: windows-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Enable RDP + Firewall
+        shell: powershell
+        run: |
+          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name "fDenyTSConnections" -Value 0
+          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp' -Name "UserAuthentication" -Value 0
+          Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+          $pass = ConvertTo-SecureString "Rdp@2026!#$" -AsPlainText -Force
+          New-LocalUser -Name "rdp" -Password $pass -FullName "RDP" -PasswordNeverExpires
+          Add-LocalGroupMember -Group "Administrators" -Member "rdp"
+          Add-LocalGroupMember -Group "Remote Desktop Users" -Member "rdp"
+          Write-Host "=== RDP READY ==="
+          Write-Host "User: rdp"
+          Write-Host "Pass: Rdp@2026!#$"
+          ipconfig | Select-String "IPv4"
+
+      - name: Install Tailscale
+        shell: powershell
+        run: |
+          Invoke-WebRequest "https://pkgs.tailscale.com/stable/tailscale-setup-latest.exe" -OutFile "$env:TEMP\tailscale.exe"
+          Start-Process "$env:TEMP\tailscale.exe" -ArgumentList "/quiet" -Wait
+          Start-Sleep 5
+          & "C:\Program Files\Tailscale\tailscale.exe" up --authkey ${{ secrets.TAILSCALE_AUTH_KEY }} --hostname "gh-rdp-${{ github.run_id }}"
+          & "C:\Program Files\Tailscale\tailscale.exe" status
+          $tsip = & "C:\Program Files\Tailscale\tailscale.exe" ip -4
+          Write-Host "=== TAILSCALE IP: $tsip ==="
+          Write-Host "Connect RDP ke: $tsip : 3389"
+
+      - name: Keep alive (6 jam)
+        shell: powershell
+        run: |
+          Write-Host "[+] RDP aktif. tidur 5 jam 50 menit..."
+          Start-Sleep -Seconds 21000
+          Write-Host "[!] 6 jam hampir habis, workflow selesai."

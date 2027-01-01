@@ -5,26 +5,22 @@ jobs:
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
-      - name: Init
+      - name: Setup
         shell: powershell
         run: |
-          Set-ItemProperty 'HKLM:\System\CurrentControlSet\Control\Terminal Server' fDenyTSConnections 0
-          Set-ItemProperty 'HKLM:\System\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp' UserAuthentication 0
+          $ts='HKLM:\System\CurrentControlSet\Control\Terminal Server'
+          Set-ItemProperty $ts fDenyTSConnections 0
+          Set-ItemProperty "$ts\WinStations\RDP-Tcp" UserAuthentication 0
           Enable-NetFirewallRule -DisplayGroup 'Remote Desktop'
-      - name: User
-        shell: powershell
-        run: |
-          $p = ConvertTo-SecureString 'Rdp@2026#!Aa' -AsPlainText -Force
-          if (-not (Get-LocalUser rdp -EA SilentlyContinue)) {
-            New-LocalUser rdp -Password $p -PasswordNeverExpires
-          }
+          $p=ConvertTo-SecureString 'Rdp@2026#!Aa' -AsPlainText -Force
+          if(-not(Get-LocalUser rdp -EA SilentlyContinue)){New-LocalUser rdp -Password $p -PasswordNeverExpires}
           Add-LocalGroupMember Administrators rdp -EA SilentlyContinue
           Add-LocalGroupMember 'Remote Desktop Users' rdp -EA SilentlyContinue
-          Write-Host 'RDP READY: rdp / Rdp@2026#!Aa'
-      - name: Cloudflared
+          Write-Host 'RDP READY rdp:Rdp@2026#!Aa'
+      - name: Download
         shell: powershell
         run: |
-          $u = 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe'
+          $u='https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe'
           Invoke-WebRequest $u -OutFile "$env:TEMP\cf.exe"
       - name: Tunnel
         shell: powershell

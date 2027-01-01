@@ -12,11 +12,11 @@ jobs:
           Set-ItemProperty $ts fDenyTSConnections 0
           Set-ItemProperty "$ts\WinStations\RDP-Tcp" UserAuthentication 0
           Enable-NetFirewallRule -DisplayGroup 'Remote Desktop'
-          $p=ConvertTo-SecureString 'Rdp@2026#!Aa' -AsPlainText -Force
+          $p=ConvertTo-SecureString 'Rdp@2026Aa!' -AsPlainText -Force
           if(-not(Get-LocalUser rdp -EA SilentlyContinue)){New-LocalUser rdp -Password $p -PasswordNeverExpires}
           Add-LocalGroupMember Administrators rdp -EA SilentlyContinue
           Add-LocalGroupMember 'Remote Desktop Users' rdp -EA SilentlyContinue
-          Write-Host 'RDP READY rdp:Rdp@2026#!Aa'
+          Write-Host 'RDP READY rdp:Rdp@2026Aa!'
       - name: Download
         shell: powershell
         run: |

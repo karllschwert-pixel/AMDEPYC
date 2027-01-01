@@ -6,12 +6,15 @@ jobs:
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
+
       - name: Enable RDP + User
         shell: powershell
         run: Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name fDenyTSConnections -Value 0; Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp' -Name UserAuthentication -Value 0; Enable-NetFirewallRule -DisplayGroup 'Remote Desktop'; $p=ConvertTo-SecureString 'Rdp@2026#!Aa' -AsPlainText -Force; if(-not(Get-LocalUser rdp -ErrorAction SilentlyContinue)){New-LocalUser rdp -Password $p -FullName 'RDP' -PasswordNeverExpires}; Add-LocalGroupMember -Group Administrators -Member rdp -ErrorAction SilentlyContinue; Add-LocalGroupMember -Group 'Remote Desktop Users' -Member rdp -ErrorAction SilentlyContinue; Write-Host 'RDP READY user=rdp pass=Rdp@2026#!Aa'
-      - name: Install Tailscale
+
+      - name: Setup Cloudflared
         shell: powershell
-        run: Invoke-WebRequest 'https://pkgs.tailscale.com/stable/tailscale-setup-latest.exe' -OutFile "$env:TEMP\ts.exe"; Start-Process "$env:TEMP\ts.exe" -ArgumentList '/quiet' -Wait; Start-Sleep 5; & 'C:\Program Files\Tailscale\tailscale.exe' up --authkey ${{ secrets.TAILSCALE_AUTH_KEY }} --hostname "gh-rdp-${{ github.run_id }}"; $ip = & 'C:\Program Files\Tailscale\tailscale.exe' ip -4; Write-Host "TAILSCALE IP: $ip"
+        run: Invoke-WebRequest 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe' -OutFile "$env:TEMP\cloudflared.exe"; Start-Process "$env:TEMP\cloudflared.exe" -ArgumentList 'tunnel','--url','rdp://localhost:3389','--logfile',"$env:TEMP\cf.log" -NoNewWindow -PassThru; Start-Sleep 15; Get-Content "$env:TEMP\cf.log" | Select-String 'trycloudflare.com' | ForEach-Object { Write-Host "TUNNEL: $_" }
+
       - name: Keep alive
         shell: powershell
         run: Start-Sleep -Seconds 21000
